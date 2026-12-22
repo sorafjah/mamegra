@@ -34,6 +34,7 @@
 </div>
 <div id="ui"></div>
 <div id="boot"><p>まめグランプリ</p><div><i id="bar"></i></div></div>
+<script>addEventListener('error',function(e){var b=document.getElementById('boot');if(b.className==='off')return;var p=b.querySelector('p');p.style.cssText='font:700 18px/1.7 sans-serif;text-align:center;padding:0 20px';p.textContent=/WebGL/.test(e.message||'')?'このブラウザでは3Dの画面を表示できません。べつのブラウザ（ChromeやSafari）で開いてみてください。':'読みこめませんでした。ページを開きなおしてみてください。';b.querySelector('div').hidden=true},true)</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
