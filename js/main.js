@@ -1,4 +1,4 @@
-// まめグランプリ 全体の流れ・カメラ・操作・画面
+// ぴよグランプリ 全体の流れ・カメラ・操作・画面
 import * as T from 'three';
 import { COURSES, Track, clamp, lerp, smooth } from './track.js';
 import { CARS, BEANS, wrap, PHY } from './physics.js';
@@ -12,7 +12,8 @@ import { glow } from './world.js';
 const $=s=>document.querySelector(s),ui=$('#ui'),hud=$('#hud');
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
 // ---------------- 保存 ----------------
-const KEY='mamegp1',S=Object.assign({diff:'normal',assist:1,line:1,auto:1,laps:3,bgm:.8,se:.9,q:0,cam:0,car:0,course:0,best:{},ghost:{},gp:{},seen:0},(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}})());
+const KEY='mamegp1',S=Object.assign({diff:'normal',assist:1,line:1,auto:0,ver:0,laps:3,bgm:.8,se:.9,q:0,cam:0,car:0,course:0,best:{},ghost:{},gp:{},seen:0},(()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}}})());
+if(S.ver<2){S.ver=2;S.auto=0} // アクセルは「自分で」が基本（前の版で遊んだ人も切りかえる）
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 audio.vol.bgm=S.bgm;audio.vol.se=S.se;
 const fmt=t=>{if(t==null||!isFinite(t))return '-:--.--';const m=Math.floor(t/60),s=t-m*60;return `${m}:${s.toFixed(2).padStart(5,'0')}`};
@@ -50,8 +51,14 @@ addEventListener('keyup',e=>{inp.key[e.code]=0});
   const move=e=>{if(e.pointerId!==id)return;const r=R();let d=e.clientX-ox;if(Math.abs(d)>r*1.15){ox=e.clientX-Math.sign(d)*r*1.15;d=Math.sign(d)*r*1.15}const v=clamp(d/r,-1,1);inp.pad=Math.sign(v)*Math.pow(Math.abs(v),1.25);knob.style.transform=`translateX(${v*pad.clientWidth*.32}px)`};
   const up=e=>{if(e.pointerId!==id)return;id=null;inp.pad=0;knob.style.transform='';pad.classList.remove('on')};
   addEventListener('pointerdown',down);addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
-  const hold=(el,k)=>{const s=new Set();const f=()=>{inp[k]=s.size>0;el.classList.toggle('on',inp[k])};el.addEventListener('pointerdown',e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}s.add(e.pointerId);f()});for(const n of['pointerup','pointercancel','lostpointercapture'])el.addEventListener(n,e=>{s.delete(e.pointerId);f()})};
-  hold($('#bTrb'),'tb');hold($('#bBrk'),'br');hold($('#bAcc'),'acc');
+  // ボタンは親指をすべらせて押しかえられる。2つの間に置くと両方押せる
+  const B=[[$('#bTrb'),'tb'],[$('#bBrk'),'br'],[$('#bAcc'),'acc']],P=new Map();
+  const show_=()=>{for(const [el,k] of B){inp[k]=[...P.values()].some(l=>l.includes(k));el.classList.toggle('on',inp[k])}};
+  const hit=e=>{let near=null,nd=1e9;const l=[];for(const [el,k] of B){if(el.hidden)continue;const r=el.getBoundingClientRect(),d=Math.hypot(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2)/(r.width/2);if(d<1.13)l.push(k);if(d<nd){nd=d;near=k}}return l.length?l:[near]};
+  $('#btns').addEventListener('pointerdown',e=>{e.preventDefault();P.set(e.pointerId,hit(e));show_()});
+  addEventListener('pointermove',e=>{if(P.has(e.pointerId)){P.set(e.pointerId,hit(e));show_()}});
+  for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(P.delete(e.pointerId))show_()});
+  inp.release=()=>{P.clear();show_()};
   for(const n of['touchstart','touchmove'])document.addEventListener(n,e=>{if(mode==='race'&&!e.target.closest('.sheet')&&e.cancelable&&!e.target.closest('button'))e.preventDefault()},{passive:false});
   addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('dblclick',e=>e.preventDefault())}
 addEventListener('pointerup',()=>audio.init(),true);addEventListener('touchend',()=>audio.init(),true);
@@ -61,7 +68,7 @@ function readInput(){const k=inp.key;let s=inp.pad,th=S.auto?1:(inp.acc?1:0),br=
   const g=navigator.getGamepads?[...navigator.getGamepads()].find(p=>p&&p.connected&&p.mapping==='standard'):null;
   if(g){const a=g.axes[0]||0;if(Math.abs(a)>.12)s=clamp(a*1.1,-1,1);if(g.buttons[14]?.pressed)s=-1;if(g.buttons[15]?.pressed)s=1;if(g.buttons[7]?.value>.1)th=1;if(g.buttons[6]?.value>.2||g.buttons[1]?.pressed)br=1;if(g.buttons[0]?.pressed||g.buttons[2]?.pressed||g.buttons[5]?.pressed)tb=true;if(g.buttons[9]?.pressed&&time-gpT>.5&&mode==='race'){gpT=time;paused?resume():pause()}}
   if(br&&!(inp.br&&Math.abs(s)>.3))th=S.auto&&br?0:th; // まっすぐのブレーキ中はアクセルを切る
-  if(race?.p?.drift)th=1;
+  if(race?.p?.drift||(tb&&!br))th=1;
   inp.steer=-s;inp.throttle=th;inp.brake=br;inp.turbo=tb;return inp}
 if(G)G.inp=inp;
 
@@ -185,6 +192,7 @@ function hudTick(dt){const p=race.p;if(!p)return;subT-=dt;if(subT<=0&&subT>-9){$
   set('lap',$('#lapN'),String(Math.min(race.laps,p.lap+1)));set('lt',$('#lapT'),'/'+race.laps);
   const t=p.done?p.total:Math.max(0,sess.tt?race.time-p.lapT0:race.time),ts=fmt(t);if(hudC.t!==ts){hudC.t=ts;if(!elT.c||elT.c.length!==ts.length){elT.innerHTML='';elT.c=[...ts].map(c=>{const s=document.createElement('span');if(':.'.includes(c))s.className='c';elT.append(s);return s})}[...ts].forEach((c,i)=>{if(elT.c[i].textContent!==c)elT.c[i].textContent=c})}
   if((hudC.gt=(hudC.gt||0)-dt)<=0){hudC.gt=.25;let s='';if(sess.tt){const b=S.best[COURSES[sess.course].id];s=b?'ベスト '+fmt(b.t):''}else if(race.time>2&&!p.done){const a=race.order[p.pos-2],b=race.order[p.pos];const g=(x)=>(Math.abs(x.prog-p.prog)/Math.max(12,p.speed)).toFixed(1);s=a?`前 ${a.spec.name} ${g(a)}秒`:b?`うしろ ${b.spec.name} ${g(b)}秒`:''}set('gap',$('#gap'),s)}
+  if(!S.auto&&!p.done&&race.time>1.2&&p.speed<3&&!inp.throttle&&subT<0)sub(TOUCH?'緑のアクセルを押してね':'↑キーを押すと走るよ',1.5);
   set('k',$('#kmh'),String(Math.round(p.speed*3.6)));
   // タコメーター
   {const g=tach,w=360,h=200,cx=180,cy=182,R=150;g.clearRect(0,0,w,h);g.lineCap='butt';const A=u=>Math.PI*(1+u);g.lineWidth=24;g.strokeStyle='rgba(23,20,31,.55)';g.beginPath();g.arc(cx,cy,R,A(.02),A(.98));g.stroke();const u=clamp(p.rpm,0,1.08)/1.08;g.lineWidth=16;const n=26;for(let i=0;i<n;i++){const q=(i+.5)/n;if(q>u)break;g.strokeStyle=q>.86?'#ff3b45':q>.68?'#ff9a2b':'#ffd21f';g.beginPath();g.arc(cx,cy,R,A(.03+.94*i/n),A(.03+.94*(i+.72)/n));g.stroke()}g.font='34px "Dela Gothic One",sans-serif';g.textAlign='center';g.lineWidth=8;g.strokeStyle='#17141f';g.fillStyle='#fff';g.lineJoin='round';const gt=p.speed<.5?'N':String(p.gear);g.strokeText(gt,cx,88);g.fillText(gt,cx,88)}
@@ -230,17 +238,17 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){audio.susp
 const h=(html)=>{const d=document.createElement('div');d.innerHTML=html.trim();return d.firstChild};
 const tap=(el,f,s='ok')=>el.addEventListener('click',e=>{e.stopPropagation();audio.init();audio.play(s,{vol:.5});f(e)});
 const fade=f=>new Promise(r=>{const e=$('#fade');e.classList.add('on');setTimeout(async()=>{await f();requestAnimationFrame(()=>requestAnimationFrame(()=>{e.classList.remove('on');r()}))},300)});
-const LOGO=`<svg class="logo" viewBox="0 0 780 200" role="img" aria-label="まめグランプリ"><g transform="skewX(-9) translate(26 0)" font-family="'Dela Gothic One','BIZ UDPGothic',sans-serif" text-anchor="middle" stroke-linejoin="round"><g font-size="104"><text x="385" y="138" stroke="#fff" stroke-width="40" fill="#fff" textLength="660" lengthAdjust="spacingAndGlyphs">まめグランプリ</text><text x="385" y="138" stroke="#17141f" stroke-width="22" fill="#17141f" textLength="660" lengthAdjust="spacingAndGlyphs">まめグランプリ</text><text x="385" y="138" fill="#f0323c" textLength="660" lengthAdjust="spacingAndGlyphs"><tspan fill="#ffd21f">まめ</tspan><tspan>グランプリ</tspan></text></g></g></svg>`;
+const LOGO=`<svg class="logo" viewBox="0 0 780 200" role="img" aria-label="ぴよグランプリ"><g transform="skewX(-9) translate(26 0)" font-family="'Dela Gothic One','BIZ UDPGothic',sans-serif" text-anchor="middle" stroke-linejoin="round"><g font-size="104"><text x="385" y="138" stroke="#fff" stroke-width="40" fill="#fff" textLength="660" lengthAdjust="spacingAndGlyphs">ぴよグランプリ</text><text x="385" y="138" stroke="#17141f" stroke-width="22" fill="#17141f" textLength="660" lengthAdjust="spacingAndGlyphs">ぴよグランプリ</text><text x="385" y="138" fill="#f0323c" textLength="660" lengthAdjust="spacingAndGlyphs"><tspan fill="#ffd21f">ぴよ</tspan><tspan>グランプリ</tspan></text></g></g></svg>`;
 async function title(first){mode='title';paused=false;sess=null;gp=null;stopSound();hud.hidden=true;hud.classList.remove('fin');show=null;
   const c=Math.random()*3|0;setupRace({course:first?0:world?COURSES.findIndex(q=>q.id===world.id):c,laps:99,player:-1,attract:true});for(let i=0;i<1100;i++)race.step(1/60);race.ev.length=0;race.cars.forEach(c=>c.ev.length=0);step.tc=null;tv.t=0;
-  ui.innerHTML='';const n=h(`<div class="scr" id="title"><div style="display:grid;justify-items:center;width:100%">${LOGO}<p class="tag">見た目はまめつぶ、走りは本気。</p></div><div class="modes">
+  ui.innerHTML='';const n=h(`<div class="scr" id="title"><div style="display:grid;justify-items:center;width:100%">${LOGO}<p class="tag">見た目はぴよぴよ、走りは本気。</p></div><div class="modes">
     <button class="st red" data-m="gp">グランプリ<small>3コースの合計ポイントで勝負</small></button><button class="st" data-m="one">1レース<small>すきなコースで8台レース</small></button><button class="st blue" data-m="tt">タイムアタック<small>ゴーストと競争</small></button></div><button class="bk gear" aria-label="せってい">せってい</button></div>`);
   ui.append(n);n.querySelectorAll('[data-m]').forEach(b=>tap(b,()=>{const go=()=>fade(()=>carSelect(b.dataset.m));if(!S.seen){S.seen=1;save();how(go)}else go()}));tap(n.querySelector('.gear'),()=>settings());
   audio.speed(1);audio.music('menu')}
 
 function how(done){const s=h(`<div class="sheet"><div><h2>あそびかた</h2><div class="how">
   <p>${TOUCH?'<b>ハンドル</b>　画面の左がわを、指を置いたまま左右に動かす。':'<b>ハンドル</b>　←→キー。ブレーキは↓かスペース、ターボはShiftかEnter。'}</p>
-  <p><b>アクセル</b>　ふみっぱなし。せっていで手動にもできる。</p>
+  <p><b>アクセル</b>　${TOUCH?'緑のボタンを押している間、走る。親指をずらすと、ターボやブレーキに押しかえられる。':'↑キー（Wキー）を押している間、走る。'}せっていで自動にもできる。</p>
   <p><b>ドリフト</b>　カーブでハンドルを切って「ブレーキ」。すべっている間、ターボまめがたまる。</p>
   <p><b>ターボ</b>　まめを1つ使って加速。まっすぐな所で使うのがコツ。</p>
   <p><b>スリップストリーム</b>　前の車の真うしろは空気の抵抗がへって速くなり、まめもたまる。</p>
@@ -250,7 +258,7 @@ function how(done){const s=h(`<div class="sheet"><div><h2>あそびかた</h2><d
 function settings(inRace){const seg=(k,o)=>`<div class="seg" data-k="${k}">${o.map(([v,t])=>`<button data-v="${v}" class="${String(S[k])===String(v)?'on':''}">${t}</button>`).join('')}</div>`;
   const s=h(`<div class="sheet"><div><h2>せってい</h2><div class="opt">
    ${inRace?'':`<span>相手の強さ</span>${seg('diff',[['easy','のんびり'],['normal','ふつう'],['hard','本気']])}<span>周回数</span>${seg('laps',[[2,'2周'],[3,'3周'],[5,'5周']])}`}
-   <span>運転のおてつだい</span>${seg('assist',[[2,'おまかせ'],[1,'すこし'],[0,'なし']])}<span>走行ライン</span>${seg('line',[[1,'出す'],[0,'出さない']])}<span>アクセル</span>${seg('auto',[[1,'自動'],[0,'自分で']])}<span>カメラ</span>${seg('cam',[[0,'うしろ'],[1,'近め'],[2,'運転席']])}<span>がしつ</span>${seg('q',[[0,'自動'],[1,'きれい'],[2,'軽い']])}
+   <span>運転のおてつだい</span>${seg('assist',[[2,'おまかせ'],[1,'すこし'],[0,'なし']])}<span>走行ライン</span>${seg('line',[[1,'出す'],[0,'出さない']])}<span>アクセル</span>${seg('auto',[[0,'自分で'],[1,'自動']])}<span>カメラ</span>${seg('cam',[[0,'うしろ'],[1,'近め'],[2,'運転席']])}<span>がしつ</span>${seg('q',[[0,'自動'],[1,'きれい'],[2,'軽い']])}
    <span>音楽</span><input type="range" min="0" max="1" step=".05" data-r="bgm" aria-label="音楽の大きさ" value="${S.bgm}"><span>車・効果音</span><input type="range" min="0" max="1" step=".05" data-r="se" aria-label="効果音の大きさ" value="${S.se}"></div>
    <div class="acts"><button class="st wh" data-a="how">あそびかた</button><button class="st" data-a="x">とじる</button></div></div></div>`);ui.append(s);
   s.querySelectorAll('.seg button').forEach(b=>tap(b,()=>{const k=b.parentNode.dataset.k,v=b.dataset.v;S[k]=isNaN(+v)?v:+v;b.parentNode.querySelectorAll('button').forEach(q=>q.classList.toggle('on',q===b));save();if(k==='q'){scale=1;resize();if(world)world.sun.castShadow=S.q!==2}if(race&&k==='assist'&&race.p)race.opt.assist=S.assist;if(k==='auto'){$('#bAcc').hidden=!!S.auto;$('#btns').classList.toggle('acc',!S.auto)}},'tap'));
@@ -286,8 +294,8 @@ function start(o){return fade(async()=>{ui.innerHTML='';show=null;hud.classList.
   hud.hidden=true;const c=COURSES[o.course],n=h(`<div class="intro"><h2>${c.name}</h2><br><p>${gp?`グランプリ 第${gp.i+1}戦・`:''}${o.tt?'タイムアタック':DIFF[S.diff].name}・${S.laps}周</p></div>`);ui.append(n);const sk_=e=>{if(sess?.hold>.3&&mode==='race')sess.hold=.01};setTimeout(()=>addEventListener('pointerdown',sk_,{once:true}),500);introT=0})}
 let introT=0;
 function introCam(dt){introT+=dt;const t=race.track,k=introT/4.4;const c=race.p;if(k<.5){const u=k*2,s=lerp(t.len*.30,t.len*.36,u),p=t.at(s,lerp(-14,10,u));const q=t.at(s+46,0);cam.position.set(p.x,p.y+lerp(15,8,u),p.z);cam.up.set(0,1,0);cam.lookAt(q.x,q.y+1,q.z);setFov(58)}else{const u=(k-.5)*2,a=lerp(2.5,.35,u*u*(3-2*u)),y=c.yaw+a;cam.position.set(c.x+Math.sin(y)*6.5,c.y+lerp(1.3,2.3,u),c.z+Math.cos(y)*6.5);cam.up.set(0,1,0);cam.lookAt(c.x+Math.sin(c.yaw)*2*u,c.y+.9,c.z+Math.cos(c.yaw)*2*u);setFov(50)}camS.init=true}
-function introEnd(){ui.innerHTML='';hudStart();startSound();camS.init=true;audio.duck(1,.3);setTimeout(()=>{if(mode==='race')audio.lead(1,.15)},4150);if(sess.tt)sub('まめは満タン。1周の速さで勝負！',2.4);else sub('「1」が消える直前にターボでロケットスタート',2.6)}
-function pause(){if(mode!=='race'||paused||sess.hold||race.p.done)return;paused=true;inp.tb=inp.br=inp.acc=false;audio.suspend();const s=h(`<div class="sheet"><div><h2>ポーズ中</h2><div class="acts"><button class="st" data-a="go">つづける</button><button class="st wh" data-a="re">やりなおす</button><button class="st wh" data-a="set">せってい</button><button class="st wh" data-a="q">メニューへ</button></div></div></div>`);ui.append(s);
+function introEnd(){ui.innerHTML='';hudStart();startSound();camS.init=true;audio.duck(1,.3);setTimeout(()=>{if(mode==='race')audio.lead(1,.15)},4150);if(sess.tt)sub('まめは満タン。1周の速さで勝負！',2.4);else sub(S.auto?'「1」が消える直前にターボでロケットスタート':'アクセルを押して待とう。「1」が消える直前にターボ！',3)}
+function pause(){if(mode!=='race'||paused||sess.hold||race.p.done)return;paused=true;inp.release();audio.suspend();const s=h(`<div class="sheet"><div><h2>ポーズ中</h2><div class="acts"><button class="st" data-a="go">つづける</button><button class="st wh" data-a="re">やりなおす</button><button class="st wh" data-a="set">せってい</button><button class="st wh" data-a="q">メニューへ</button></div></div></div>`);ui.append(s);
   tap(s.querySelector('[data-a=go]'),resume);tap(s.querySelector('[data-a=re]'),()=>{audio.resume();s.remove();start(sess.src||{course:sess.course,tt:sess.tt,grid:sess.grid})});tap(s.querySelector('[data-a=set]'),()=>settings(true));tap(s.querySelector('[data-a=q]'),()=>{audio.resume();fade(()=>title())})}
 function resume(){paused=false;ui.innerHTML='';audio.resume();last=performance.now()}
 tap($('#pause'),()=>pause(),'tap');
@@ -314,6 +322,6 @@ Object.assign(G,{start,title,carSelect,courseSelect,startGP,podium,setGP:g=>gp=g
 
 // ---------------- 起動 ----------------
 (async()=>{resize();const bar=$('#bar');bar.style.width='20%';
-  await Promise.race([Promise.all(['まめグランプリぴよクロくじらいち号ぷりんかめパンダこんラーメカオケでんきゲムすしボウリングおでん堂湯ねこフェ0123456789'].flatMap(t=>[document.fonts.load('400 40px "Dela Gothic One"',t),document.fonts.load('700 16px "BIZ UDPGothic"',t)])),new Promise(r=>setTimeout(r,3500))]).catch(()=>{});
+  await Promise.race([Promise.all(['ぴよグランプリぴよクロくじらいち号ぷりんかめパンダこんラーメカオケでんきゲムすしボウリングおでん堂湯ねこフェ0123456789'].flatMap(t=>[document.fonts.load('400 40px "Dela Gothic One"',t),document.fonts.load('700 16px "BIZ UDPGothic"',t)])),new Promise(r=>setTimeout(r,3500))]).catch(()=>{});
   bar.style.width='55%';await new Promise(r=>setTimeout(r,40));audio.prefetch('menu');
   await title(true);bar.style.width='100%';last=performance.now();requestAnimationFrame(frame);setTimeout(()=>$('#boot').classList.add('off'),120)})().catch(e=>{console.error(e);$('#boot p').textContent='読みこめませんでした';});
