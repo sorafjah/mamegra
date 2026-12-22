@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>まめグランプリ</title>
+<meta name="claude:search" content="かわいい動物やおかしの車で走る、本格派の3Dレースゲーム。海ぞい・もみじの峠・夜の街の3コースで、ドリフトとスリップストリームを使って8台で競う。グランプリ、1レース、タイムアタックがあり、スマホ・タブレット・PCで遊べる。Cute kart-style 3D racing game with drifting, turbo and original music.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#17141f">
+<meta name="description" content="見た目はまめつぶ、走りは本気。かわいい車の本格3Dレースゲーム。">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta property="og:title" content="まめグランプリ"><meta property="og:description" content="見た目はまめつぶ、走りは本気。かわいい車の本格3Dレースゲーム。"><meta property="og:type" content="website"><meta property="og:url" content="https://sorafjah.github.io/mamegra/"><meta property="og:image" content="https://sorafjah.github.io/mamegra/ogp.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/dela-gothic-one@5.3.1/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/biz-udpgothic@5.3.1/700.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="fade"></div>
+<div id="hud" hidden>
+  <div id="pos"><b id="posN">8</b><span>位<i id="posT">/8</i></span></div>
+  <div id="lap"><i>LAP</i><b id="lapN">1</b><i id="lapT">/3</i></div>
+  <div id="times"><b id="time">0:00.00</b><span id="gap"></span></div>
+  <canvas id="map" width="240" height="240"></canvas>
+  <button id="pause" aria-label="ポーズ"><i></i><i></i></button>
+  <div id="meter"><canvas id="tach" width="360" height="200"></canvas><div id="spd"><b id="kmh">0</b><i>km/h</i></div></div>
+  <div id="pad"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="bAcc" hidden><span>アクセル</span></button>
+    <button id="bBrk"><span>ブレーキ</span><small>ハンドルを切って<br>ドリフト</small></button>
+    <button id="bTrb"><span>ターボ</span><div id="beans"><i></i><i></i><i></i></div></button>
+  </div>
+  <div id="msg"></div><div id="sub"></div>
+</div>
+<div id="ui"></div>
+<div id="boot"><p>まめグランプリ</p><div><i id="bar"></i></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
